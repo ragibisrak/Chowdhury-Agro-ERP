@@ -333,18 +333,18 @@
                         <span id="airLed" class="w-1.5 h-1.5 rounded-full bg-slate-500 transition"></span>
                     </button>
 
-                    <div class="flex items-center space-x-1.5 pl-1 border-l border-white/10" title="Master Ambient Volume">
+                    <div class="flex items-center space-x-1.5 pl-1 border-l border-white/10" title="Master Volume">
                         <i data-lucide="sparkles" class="w-3 h-3 text-cyan-300/80"></i>
                         <input
                             type="range"
                             id="ambientVolumeSlider"
                             min="0"
                             max="100"
-                            value="35"
+                            value="70"
                             oninput="setAmbientMasterVolume(this.value)"
-                            aria-label="Master Ambient Volume"
-                            class="w-16 sm:w-20 accent-cyan-400 cursor-pointer h-1 bg-slate-700 rounded-lg">
-                        <span id="ambientVolumeLabel" class="text-[10px] font-mono text-cyan-300 w-7 text-right">35%</span>
+                            aria-label="Master Volume"
+                            class="w-16 sm:w-20 accent-cyan-400 cursor-pointer h-2 bg-slate-700 rounded-lg">
+                        <span id="ambientVolumeLabel" class="text-[10px] font-mono text-cyan-300 w-7 text-right">70%</span>
                     </div>
                 </div>
 
@@ -512,11 +512,11 @@
                                         id="dashAmbientVolumeSlider"
                                         min="0"
                                         max="100"
-                                        value="35"
+                                        value="70"
                                         oninput="setAmbientMasterVolume(this.value)"
-                                        aria-label="Dashboard Ambient Volume"
-                                        class="w-20 accent-cyan-400 cursor-pointer h-1 bg-slate-700 rounded-lg">
-                                    <span id="dashAmbientVolumeLabel" class="text-[10px] font-mono font-bold text-cyan-300 w-8 text-right">35%</span>
+                                        aria-label="Dashboard Master Volume"
+                                        class="w-20 accent-cyan-400 cursor-pointer h-2 bg-slate-700 rounded-lg">
+                                    <span id="dashAmbientVolumeLabel" class="text-[10px] font-mono font-bold text-cyan-300 w-8 text-right">70%</span>
                                 </div>
                             </div>
                         </div>
@@ -1443,6 +1443,31 @@
                 return ctx;
             }
 
+            // Master output: the volume slider and mute button control everything through this
+            let output = null;
+            let volume = 0.7;
+            const level = () => (muted ? 0 : volume * 2);
+
+            function getOutput(audioCtx) {
+                if (!output) {
+                    output = audioCtx.createGain();
+                    output.gain.value = level();
+                    const limiter = audioCtx.createDynamicsCompressor(); // prevents distortion
+                    limiter.threshold.value = -8;
+                    limiter.ratio.value = 12;
+                    output.connect(limiter);
+                    limiter.connect(audioCtx.destination);
+                }
+                return output;
+            }
+
+            function applyLevel() {
+                if (output && ctx) {
+                    output.gain.cancelScheduledValues(ctx.currentTime);
+                    output.gain.setTargetAtTime(level(), ctx.currentTime, 0.03);
+                }
+            }
+
             function getContext() {
                 if (muted) return null;
                 return ensureContext();
@@ -1473,7 +1498,7 @@
 
                     osc.connect(filter);
                     filter.connect(amp);
-                    amp.connect(audioCtx.destination);
+                    amp.connect(getOutput(audioCtx));
 
                     osc.start(now);
                     osc.stop(now + duration + 0.02);
@@ -1482,11 +1507,11 @@
 
             // Continuous ambient soundscape controller (deep space drone + soft air/breeze)
             const AmbientSoundEngine = (() => {
-                const STORAGE_KEY = 'chowdhury_ambient_prefs_v1';
+                const STORAGE_KEY = 'chowdhury_ambient_prefs_v2';
                 const prefs = {
-                    spaceEnabled: false,
-                    airEnabled: false,
-                    ambientVolume: 0.35
+                    spaceEnabled: true,
+                    airEnabled: true,
+                    ambientVolume: 0.7
                 };
 
                 try {
@@ -1500,6 +1525,7 @@
                         }
                     }
                 } catch (e) {}
+                volume = prefs.ambientVolume;
 
                 let masterGain = null;
                 let spaceGraph = null;
@@ -1515,8 +1541,8 @@
                 function ensureMasterGain(audioCtx) {
                     if (!masterGain) {
                         masterGain = audioCtx.createGain();
-                        masterGain.gain.setValueAtTime(prefs.ambientVolume, audioCtx.currentTime);
-                        masterGain.connect(audioCtx.destination);
+                        masterGain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                        masterGain.connect(getOutput(audioCtx));
                     }
                     return masterGain;
                 }
@@ -1527,7 +1553,7 @@
 
                     const lowpass = audioCtx.createBiquadFilter();
                     lowpass.type = 'lowpass';
-                    lowpass.frequency.setValueAtTime(240, audioCtx.currentTime);
+                    lowpass.frequency.setValueAtTime(700, audioCtx.currentTime);
                     lowpass.Q.setValueAtTime(1.1, audioCtx.currentTime);
 
                     const filterLfo = audioCtx.createOscillator();
@@ -1558,7 +1584,9 @@
                         { freq: 73.42, detune: -5, type: 'sine', level: 0.24 },
                         { freq: 73.42, detune: 6, type: 'triangle', level: 0.12 },
                         { freq: 110.00, detune: -4, type: 'sine', level: 0.14 },
-                        { freq: 146.83, detune: 7, type: 'sine', level: 0.08 }
+                        { freq: 146.83, detune: 7, type: 'sine', level: 0.08 },
+                        { freq: 293.66, detune: -3, type: 'sine', level: 0.05 },
+                        { freq: 440.00, detune: 4, type: 'sine', level: 0.025 }
                     ];
 
                     const oscList = voices.map((v, idx) => {
@@ -1625,19 +1653,19 @@
 
                     const softLowpass = audioCtx.createBiquadFilter();
                     softLowpass.type = 'lowpass';
-                    softLowpass.frequency.setValueAtTime(480, audioCtx.currentTime);
+                    softLowpass.frequency.setValueAtTime(1600, audioCtx.currentTime);
                     softLowpass.Q.setValueAtTime(0.7, audioCtx.currentTime);
 
                     const breezeBand = audioCtx.createBiquadFilter();
                     breezeBand.type = 'bandpass';
-                    breezeBand.frequency.setValueAtTime(320, audioCtx.currentTime);
+                    breezeBand.frequency.setValueAtTime(600, audioCtx.currentTime);
                     breezeBand.Q.setValueAtTime(0.65, audioCtx.currentTime);
 
                     const breezeLfo = audioCtx.createOscillator();
                     breezeLfo.type = 'sine';
                     breezeLfo.frequency.setValueAtTime(0.11, audioCtx.currentTime);
                     const breezeDepth = audioCtx.createGain();
-                    breezeDepth.gain.setValueAtTime(140, audioCtx.currentTime);
+                    breezeDepth.gain.setValueAtTime(280, audioCtx.currentTime);
                     breezeLfo.connect(breezeDepth);
                     breezeDepth.connect(breezeBand.frequency);
 
@@ -1680,21 +1708,21 @@
 
                         if (prefs.spaceEnabled) {
                             if (!spaceGraph) spaceGraph = createSpaceGraph(audioCtx, dest);
-                            fadeGain(spaceGraph.busGain, 0.55, 1.1);
+                            fadeGain(spaceGraph.busGain.gain, 0.3, 1.1);
                         } else if (spaceGraph) {
                             const ref = spaceGraph;
                             spaceGraph = null;
-                            fadeGain(ref.busGain, 0.0001, 0.75);
+                            fadeGain(ref.busGain.gain, 0.0001, 0.75);
                             setTimeout(() => ref.stopNodes(), 820);
                         }
 
                         if (prefs.airEnabled) {
                             if (!airGraph) airGraph = createAirGraph(audioCtx, dest);
-                            fadeGain(airGraph.busGain, 0.5, 1.0);
+                            fadeGain(airGraph.busGain.gain, 1.5, 1.0);
                         } else if (airGraph) {
                             const ref = airGraph;
                             airGraph = null;
-                            fadeGain(ref.busGain, 0.0001, 0.75);
+                            fadeGain(ref.busGain.gain, 0.0001, 0.75);
                             setTimeout(() => ref.stopNodes(), 820);
                         }
                     } catch (e) {}
@@ -1703,7 +1731,7 @@
                 function unlockAndSyncOnGesture() {
                     if (!prefs.spaceEnabled && !prefs.airEnabled) return;
                     const audioCtx = ensureContext();
-                    if (audioCtx && audioCtx.state === 'running') {
+                    if (audioCtx && ((prefs.spaceEnabled && !spaceGraph) || (prefs.airEnabled && !airGraph))) {
                         syncLayers();
                     }
                 }
@@ -1731,14 +1759,8 @@
                 function setVolume(volNormalized) {
                     prefs.ambientVolume = Math.min(1, Math.max(0, Number(volNormalized) || 0));
                     savePrefs();
-                    try {
-                        const audioCtx = ensureContext();
-                        if (audioCtx && masterGain) {
-                            const now = audioCtx.currentTime;
-                            masterGain.gain.cancelScheduledValues(now);
-                            masterGain.gain.setTargetAtTime(prefs.ambientVolume, now, 0.05);
-                        }
-                    } catch (e) {}
+                    volume = prefs.ambientVolume;
+                    applyLevel();
                     syncControlsUI();
                 }
 
@@ -1793,8 +1815,59 @@
                 playTone({ freq: 880, duration: 0.16, type: 'triangle', gain: 0.04, delay: 0.07, filterFreq: 3000 });
             }
 
+            // Mechanical keyboard: sharp switch click, case "thock", then a lighter key release
+            let keyNoise = null;
+            let lastKeyTime = 0;
+
+            function noiseHit(audioCtx, when, type, freq, q, peak, decay) {
+                const src = audioCtx.createBufferSource();
+                src.buffer = keyNoise;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = type;
+                filter.frequency.setValueAtTime(freq, when);
+                filter.Q.setValueAtTime(q, when);
+                const amp = audioCtx.createGain();
+                amp.gain.setValueAtTime(0.0001, when);
+                amp.gain.linearRampToValueAtTime(peak, when + 0.001);
+                amp.gain.exponentialRampToValueAtTime(0.0001, when + decay);
+                src.connect(filter);
+                filter.connect(amp);
+                amp.connect(getOutput(audioCtx));
+                src.start(when);
+            }
+
+            function keyClick(kind = 'char') {
+                try {
+                    const audioCtx = getContext();
+                    if (!audioCtx) return;
+                    const now = audioCtx.currentTime;
+                    if (now - lastKeyTime < 0.025) return;
+                    lastKeyTime = now;
+
+                    if (!keyNoise) {
+                        const len = Math.floor(audioCtx.sampleRate * 0.08);
+                        keyNoise = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+                        const data = keyNoise.getChannelData(0);
+                        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+                    }
+
+                    // pitch: lower for the big keys
+                    const p = { char: 1, space: 0.62, delete: 0.82, enter: 0.7 }[kind] || 1;
+                    const v = p * (0.92 + Math.random() * 0.16);
+
+                    noiseHit(audioCtx, now, 'highpass', 3500 * v, 0.7, 0.22, 0.012);       // click
+                    noiseHit(audioCtx, now + 0.004, 'bandpass', 1800 * v, 3, 0.35, 0.035); // switch bottoming out
+                    noiseHit(audioCtx, now + 0.004, 'bandpass', 420 * v, 4, 0.45, 0.06);   // case thock
+                    noiseHit(audioCtx, now + 0.075, 'bandpass', 3000 * v, 2, 0.1, 0.02);   // release
+                    if (kind === 'space' || kind === 'enter') {
+                        noiseHit(audioCtx, now + 0.018, 'bandpass', 1100 * v, 5, 0.18, 0.04); // stabilizer rattle
+                    }
+                } catch (e) {}
+            }
+
             function toggleMute() {
                 muted = !muted;
+                applyLevel();
                 try {
                     localStorage.setItem('chowdhury_sfx_muted', String(muted));
                 } catch (e) {}
@@ -1815,6 +1888,7 @@
                 navSwitch,
                 cardHover,
                 actionConfirm,
+                keyClick,
                 toggleMute,
                 isMuted,
                 ambient: AmbientSoundEngine
@@ -1910,6 +1984,35 @@
             AudioFX.toggleMute();
             updateSoundIcon();
         }
+
+        AudioFX.ambient.restoreSavedAmbient();
+
+        // Typing sounds for every text field, including ones rendered later
+        (() => {
+            const NON_TEXT = ['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'hidden'];
+            const isTextField = (el) => !!el && !el.readOnly && !el.disabled && (
+                el.isContentEditable ||
+                el.tagName === 'TEXTAREA' ||
+                (el.tagName === 'INPUT' && !NON_TEXT.includes(el.type))
+            );
+
+            document.addEventListener('input', (e) => {
+                if (!isTextField(e.target)) return;
+                const type = e.inputType || '';
+                let kind = 'char';
+                if (type.startsWith('delete')) kind = 'delete';
+                else if (type === 'insertLineBreak' || type === 'insertParagraph') kind = 'enter';
+                else if (e.data === ' ') kind = 'space';
+                AudioFX.keyClick(kind);
+            }, true);
+
+            // Enter in a single-line field does not fire an input event
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.repeat && e.target.tagName === 'INPUT' && isTextField(e.target)) {
+                    AudioFX.keyClick('enter');
+                }
+            }, true);
+        })();
     </script>
 
     <!-- CYBER-TECH NEURAL MESH & BENTO 3D TILT ENGINE -->
