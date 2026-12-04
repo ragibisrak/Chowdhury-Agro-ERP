@@ -311,6 +311,9 @@
                     <span id="roleBadge" class="px-2.5 py-1 rounded-full font-mono font-bold uppercase border"></span>
                     <div id="liveClock" class="text-cyan-600 dark:text-cyan-300 font-semibold px-2.5 py-1 bg-black/50 rounded-lg border border-white/10">00:00:00</div>
                 </div>
+                <button onclick="toggleSoundFX()" id="soundToggleBtn" title="Toggle UI Sound Effects" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-cyan-400 cursor-pointer transition flex items-center justify-center">
+                    <i data-lucide="volume-2" class="w-4 h-4" id="soundIcon"></i>
+                </button>
                 <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer transition flex items-center justify-center">
                     <i data-lucide="moon" class="w-4 h-4" id="themeIcon"></i>
                 </button>
@@ -1322,6 +1325,143 @@
         </div>
     </div>
 
+    <!-- SMOOTH WEB AUDIO UI SYNTHESIZER ENGINE -->
+    <script>
+        const AudioFX = (() => {
+            let ctx = null;
+            let muted = false;
+
+            try {
+                muted = localStorage.getItem('chowdhury_sfx_muted') === 'true';
+            } catch (e) {}
+
+            function getContext() {
+                if (muted) return null;
+                if (!ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) ctx = new AudioCtx();
+                }
+                if (ctx && ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
+                return ctx;
+            }
+
+            function playTone({ freq = 520, endFreq = null, duration = 0.14, type = 'sine', gain = 0.06, delay = 0, filterFreq = 2200 }) {
+                const audioCtx = getContext();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime + delay;
+                const osc = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const amp = audioCtx.createGain();
+
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (endFreq !== null) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+                }
+
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(filterFreq, now);
+
+                amp.gain.setValueAtTime(0.0001, now);
+                amp.gain.linearRampToValueAtTime(gain, now + Math.min(0.025, duration * 0.25));
+                amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+                osc.connect(filter);
+                filter.connect(amp);
+                amp.connect(audioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            }
+
+            function loginSuccess() {
+                // Warm ascending triad chime
+                playTone({ freq: 440, duration: 0.22, type: 'sine', gain: 0.065, delay: 0.00, filterFreq: 2400 });
+                playTone({ freq: 554.37, duration: 0.24, type: 'sine', gain: 0.06, delay: 0.08, filterFreq: 2800 });
+                playTone({ freq: 659.25, endFreq: 880, duration: 0.36, type: 'triangle', gain: 0.055, delay: 0.16, filterFreq: 3400 });
+            }
+
+            function loginError() {
+                // Soft low double-pulse
+                playTone({ freq: 210, endFreq: 165, duration: 0.16, type: 'triangle', gain: 0.06, delay: 0.00, filterFreq: 900 });
+                playTone({ freq: 175, endFreq: 135, duration: 0.20, type: 'triangle', gain: 0.055, delay: 0.13, filterFreq: 800 });
+            }
+
+            function logoutChime() {
+                // Gentle descending cadence
+                playTone({ freq: 659.25, duration: 0.20, type: 'sine', gain: 0.055, delay: 0.00, filterFreq: 2200 });
+                playTone({ freq: 523.25, duration: 0.22, type: 'sine', gain: 0.05, delay: 0.09, filterFreq: 1800 });
+                playTone({ freq: 392.00, endFreq: 293.66, duration: 0.34, type: 'triangle', gain: 0.048, delay: 0.18, filterFreq: 1400 });
+            }
+
+            function navSwitch() {
+                // Crisp, airy UI glide tick
+                playTone({ freq: 520, endFreq: 740, duration: 0.09, type: 'sine', gain: 0.035, delay: 0, filterFreq: 2500 });
+            }
+
+            function cardHover() {
+                // Ultra-subtle tactile brush
+                playTone({ freq: 880, endFreq: 990, duration: 0.045, type: 'sine', gain: 0.014, delay: 0, filterFreq: 2600 });
+            }
+
+            function actionConfirm() {
+                // Smooth two-note confirmation blip
+                playTone({ freq: 587.33, duration: 0.11, type: 'sine', gain: 0.045, delay: 0.00, filterFreq: 2400 });
+                playTone({ freq: 880, duration: 0.16, type: 'triangle', gain: 0.04, delay: 0.07, filterFreq: 3000 });
+            }
+
+            function toggleMute() {
+                muted = !muted;
+                try {
+                    localStorage.setItem('chowdhury_sfx_muted', String(muted));
+                } catch (e) {}
+                if (!muted) {
+                    playTone({ freq: 660, duration: 0.1, type: 'sine', gain: 0.04, delay: 0 });
+                }
+                return muted;
+            }
+
+            function isMuted() {
+                return muted;
+            }
+
+            return {
+                loginSuccess,
+                loginError,
+                logoutChime,
+                navSwitch,
+                cardHover,
+                actionConfirm,
+                toggleMute,
+                isMuted
+            };
+        })();
+
+        function updateSoundIcon() {
+            const icon = document.getElementById('soundIcon');
+            const btn = document.getElementById('soundToggleBtn');
+            if (!icon || !btn) return;
+            if (AudioFX.isMuted()) {
+                icon.setAttribute('data-lucide', 'volume-x');
+                btn.classList.remove('text-cyan-400');
+                btn.classList.add('text-slate-400');
+            } else {
+                icon.setAttribute('data-lucide', 'volume-2');
+                btn.classList.remove('text-slate-400');
+                btn.classList.add('text-cyan-400');
+            }
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        function toggleSoundFX() {
+            AudioFX.toggleMute();
+            updateSoundIcon();
+        }
+    </script>
+
     <!-- CYBER-TECH NEURAL MESH & BENTO 3D TILT ENGINE -->
     <script>
         (function initCyberVisualEngine() {
@@ -1422,9 +1562,14 @@
             }
             renderNeuralMesh();
 
-            // Cursor-tracked shader spotlight on all bento-cards + subtle 3D tilt on KPI/Quick-Access cards
+            // Cursor-tracked shader spotlight on all bento-cards + subtle 3D tilt & hover sound on KPI/Quick-Access cards
+            let lastSoundCard = null;
+            let lastHoverTime = 0;
+
             document.addEventListener('mousemove', (e) => {
                 const cards = document.querySelectorAll('.bento-card');
+                let hoveredTiltCard = null;
+
                 cards.forEach((card) => {
                     const rect = card.getBoundingClientRect();
                     const x = e.clientX - rect.left;
@@ -1435,6 +1580,7 @@
                     if (card.classList.contains('tilt-card')) {
                         const inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height;
                         if (inside) {
+                            hoveredTiltCard = card;
                             const cx = rect.width / 2;
                             const cy = rect.height / 2;
                             const rx = ((y - cy) / cy) * -4;
@@ -1445,6 +1591,15 @@
                         }
                     }
                 });
+
+                const now = performance.now();
+                if (hoveredTiltCard && hoveredTiltCard !== lastSoundCard && now - lastHoverTime > 120) {
+                    lastSoundCard = hoveredTiltCard;
+                    lastHoverTime = now;
+                    AudioFX.cardHover();
+                } else if (!hoveredTiltCard) {
+                    lastSoundCard = null;
+                }
             }, { passive: true });
         })();
     </script>
@@ -1507,6 +1662,7 @@
 
         function toggleAppMode() {
             try {
+                AudioFX.navSwitch();
                 if (currentAppMode === 'website') {
                     currentAppMode = 'apk';
                     localStorage.setItem('chowdhury_app_mode', 'apk');
@@ -1519,6 +1675,7 @@
         }
 
         function toggleSidebar() {
+            AudioFX.navSwitch();
             const sidebar = document.getElementById('appSidebar');
             const backdrop = document.getElementById('sidebarBackdrop');
             if (sidebar) sidebar.classList.toggle('open');
@@ -1572,6 +1729,7 @@
             else if (user === 'manager' && pass === '4321') authenticatedRole = 'manager';
 
             if (authenticatedRole) {
+                AudioFX.loginSuccess();
                 try {
                     sessionStorage.setItem('chowdhury_logged_in', 'true');
                     sessionStorage.setItem('chowdhury_role', authenticatedRole);
@@ -1594,11 +1752,13 @@
                     }
                 } catch(e) {}
             } else {
+                AudioFX.loginError();
                 if (errorEl) errorEl.classList.remove('hidden');
             }
         }
 
         function handleLogout() {
+            AudioFX.logoutChime();
             try {
                 const appContainer = document.getElementById('appContainer');
                 if (appContainer) {
@@ -1676,6 +1836,7 @@
                     alert("Please enter a valid GitHub token.");
                     return;
                 }
+                AudioFX.actionConfirm();
                 localStorage.setItem('chowdhury_github_token', token);
                 alert("GitHub Token saved! Attempting sync...");
                 manualCloudSync();
@@ -1709,7 +1870,6 @@
 
                 systemBalances = parsedDB.balances || systemBalances;
                 
-                // Only update products from GitHub if GitHub actually has products stored. Otherwise keep local!
                 if (parsedDB.products && parsedDB.products.length > 0) {
                     agroProducts = parsedDB.products;
                 }
@@ -1792,6 +1952,7 @@
         }
 
         function manualCloudSync() {
+            AudioFX.navSwitch();
             fetchFromGitHub();
         }
 
@@ -1904,6 +2065,7 @@
         setInterval(updateClock, 1000);
 
         function toggleTheme() {
+            AudioFX.navSwitch();
             const htmlRoot = document.getElementById('htmlRoot');
             const themeIcon = document.getElementById('themeIcon');
             const flatpickrTheme = document.getElementById('flatpickrTheme');
@@ -1939,6 +2101,7 @@
                     if (flatpickrTheme) flatpickrTheme.href = "https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css";
                 }
 
+                updateSoundIcon();
                 loadLocalFallbackData();
                 detectDeviceAndSetMode();
                 updateClock();
@@ -1976,6 +2139,7 @@
                     alert("No inventory items found to export.");
                     return;
                 }
+                AudioFX.actionConfirm();
 
                 let csvContent = "data:text/csv;charset=utf-8,";
                 csvContent += "Code,Name,Group,Unit,RetailRate,WholesaleRate,PurchaseRate,OpeningQty\r\n";
@@ -2012,6 +2176,7 @@
                     alert("No inventory items found to export.");
                     return;
                 }
+                AudioFX.actionConfirm();
 
                 const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(agroProducts, null, 2));
                 const downloadAnchor = document.createElement('a');
@@ -2043,6 +2208,7 @@
                                 agroProducts = parsedData;
                                 saveSharedData();
                                 refreshAllUIs();
+                                AudioFX.actionConfirm();
                                 alert(`Successfully imported ${agroProducts.length} items from JSON file and synced to cloud!`);
                             } else {
                                 alert("Invalid JSON format. Expected an array of product objects.");
@@ -2114,6 +2280,7 @@
 
                             saveSharedData();
                             refreshAllUIs();
+                            AudioFX.actionConfirm();
                             alert(`Successfully imported/updated ${importedCount} items from CSV and synced to cloud!`);
                         } catch(err) {
                             alert("Error parsing CSV file: " + err.message);
@@ -2151,6 +2318,7 @@
 
         function switchView(viewName) {
             try {
+                AudioFX.navSwitch();
                 ['view-dashboard', 'view-customers', 'view-items', 'view-staffsuppliers', 'view-attendance', 'view-manufacturing', 'view-purchases', 'view-sales', 'view-paylater', 'view-expenses', 'view-inventory', 'view-records'].forEach(v => {
                     const el = document.getElementById(v);
                     if (el) {
@@ -2224,6 +2392,7 @@
 
         function setStaffSupplierTab(tab) {
             try {
+                AudioFX.navSwitch();
                 const subSupp = document.getElementById('subview-suppliers');
                 const subStaff = document.getElementById('subview-staff');
                 const tabSupp = document.getElementById('ss-tab-suppliers');
@@ -2272,6 +2441,7 @@
                 saveSharedData();
                 renderCustomersTable();
                 populateSalesCustomerDropdown();
+                AudioFX.actionConfirm();
 
                 if (nameInput) nameInput.value = '';
                 if (phoneInput) phoneInput.value = '';
@@ -2328,6 +2498,7 @@
                     saveSharedData();
                     renderCustomersTable();
                     populateSalesCustomerDropdown();
+                    AudioFX.actionConfirm();
                 }
             } catch(e) {}
         }
@@ -2345,6 +2516,7 @@
 
         function setItemEntryCatalogTab(tabName) {
             try {
+                AudioFX.navSwitch();
                 currentItemEntryTab = tabName;
                 ['Finish Goods', 'Raw Material', 'Agro'].forEach(cat => {
                     const idSlug = cat === 'Finish Goods' ? 'finish' : cat === 'Raw Material' ? 'raw' : 'agro';
@@ -2409,6 +2581,7 @@
                 populateSalesProductDropdown();
                 populatePurchaseSupplierDropdown();
                 populateMfgProductDropdown();
+                AudioFX.actionConfirm();
 
                 if (codeInput) codeInput.value = '';
                 if (nameInput) nameInput.value = '';
@@ -2488,6 +2661,7 @@
 
         function selectInventoryItemForSupplier(itemName) {
             try {
+                AudioFX.navSwitch();
                 const input = document.getElementById('suppProvidesInput');
                 const dropdown = document.getElementById('supplierProvidesDropdown');
                 if (input) {
@@ -2554,6 +2728,7 @@
                 saveSharedData();
                 renderSuppliersTable();
                 populatePurchaseSupplierDropdown();
+                AudioFX.actionConfirm();
 
                 if (nameInput) nameInput.value = '';
                 if (providesInput) providesInput.value = '';
@@ -2611,6 +2786,7 @@
                     saveSharedData();
                     renderSuppliersTable();
                     populatePurchaseSupplierDropdown();
+                    AudioFX.actionConfirm();
                 }
             } catch(e) {}
         }
@@ -2677,6 +2853,7 @@
                 saveSharedData();
                 renderStaffTable();
                 populateAttendanceStaffDropdown();
+                AudioFX.actionConfirm();
 
                 if (nameInput) nameInput.value = '';
                 if (roleInput) roleInput.value = '';
@@ -2737,6 +2914,7 @@
                     saveSharedData();
                     renderStaffTable();
                     populateAttendanceStaffDropdown();
+                    AudioFX.actionConfirm();
                 }
             } catch(e) {}
         }
@@ -2790,12 +2968,14 @@
 
                 saveSharedData();
                 renderAttendanceTable();
+                AudioFX.actionConfirm();
                 alert(`Attendance saved and synced to cloud: ${staffObj.name} marked as ${status}!`);
             } catch(e) {}
         }
 
         function clearAttFilter() {
             try {
+                AudioFX.navSwitch();
                 if (attendanceFilterPicker) attendanceFilterPicker.clear();
                 renderAttendanceTable();
             } catch(e) {}
@@ -2859,6 +3039,7 @@
                     attendanceHistory.splice(index, 1);
                     saveSharedData();
                     renderAttendanceTable();
+                    AudioFX.actionConfirm();
                 }
             } catch(e) {}
         }
@@ -2930,6 +3111,7 @@
                 renderRecordsTable();
                 renderInventoryTable();
                 renderDashboardBalances();
+                AudioFX.actionConfirm();
 
                 if (qtyInput) qtyInput.value = '10';
                 alert(`Production batch logged and synced to cloud! Added ${qtyMade} ${product.unit} of ${product.name}.`);
@@ -2996,6 +3178,7 @@
                 saveSharedData();
                 renderDashboardBalances();
                 renderRecordsTable();
+                AudioFX.actionConfirm();
 
                 if (titleInput) titleInput.value = '';
                 if (amountInput) amountInput.value = '';
@@ -3006,6 +3189,7 @@
 
         function setInventoryTab(tabName) {
             try {
+                AudioFX.navSwitch();
                 currentInventoryTab = tabName;
                 ['all', 'finish', 'raw', 'agro', 'low'].forEach(id => {
                     const btn = document.getElementById(`tab-${id}`);
@@ -3088,6 +3272,7 @@
                 renderInventoryTable();
                 renderItemsEntryTable();
                 populateSalesProductDropdown();
+                AudioFX.actionConfirm();
                 alert("Product updated successfully!");
             } catch(e) {}
         }
@@ -3104,6 +3289,7 @@
                     renderInventoryTable();
                     renderItemsEntryTable();
                     populateSalesProductDropdown();
+                    AudioFX.actionConfirm();
                 }
             } catch(e) {}
         }
@@ -3152,12 +3338,14 @@
                 const existingIndex = cartList.findIndex(item => item.code === select.value);
                 if (existingIndex > -1) cartList[existingIndex].qty += qty;
                 else cartList.push({ code: product.code, name: product.name, unit: product.unit, qty: qty, price: price });
+                AudioFX.navSwitch();
                 renderCart();
             } catch(e) {}
         }
 
         function removeFromCart(index) {
             try {
+                AudioFX.navSwitch();
                 cartList.splice(index, 1);
                 renderCart();
             } catch(e) {}
@@ -3238,6 +3426,7 @@
                 renderInventoryTable();
                 renderItemsEntryTable();
                 renderPayLaterTable();
+                AudioFX.actionConfirm();
                 showReceiptModal(record, cartList);
 
                 cartList = [];
@@ -3290,6 +3479,7 @@
                         renderDashboardBalances();
                         renderPayLaterTable();
                         renderRecordsTable();
+                        AudioFX.actionConfirm();
                         alert("Due settled and synced to cloud successfully!");
                     }
                 }
@@ -3302,6 +3492,7 @@
                     alert("Cart is empty!");
                     return;
                 }
+                AudioFX.navSwitch();
                 const payModeSelect = document.getElementById('salesPaymentMode');
                 const paymentMode = payModeSelect ? payModeSelect.value : "Cash";
                 let total = 0;
@@ -3337,7 +3528,10 @@
         }
 
         function closeReceiptModal() {
-            try { document.getElementById('receiptModal').classList.add('hidden'); } catch(e) {}
+            try {
+                AudioFX.navSwitch();
+                document.getElementById('receiptModal').classList.add('hidden');
+            } catch(e) {}
         }
 
         function populatePurchaseProductDropdown(supplierProvidesStr) {
@@ -3385,12 +3579,14 @@
                 const existingIndex = purchaseList.findIndex(item => item.code === select.value);
                 if (existingIndex > -1) purchaseList[existingIndex].qty += qty;
                 else purchaseList.push({ code: product.code, name: product.name, unit: product.unit, qty: qty, rate: rate });
+                AudioFX.navSwitch();
                 renderPurchaseManifest();
             } catch(e) {}
         }
 
         function removePurchaseItem(index) {
             try {
+                AudioFX.navSwitch();
                 purchaseList.splice(index, 1);
                 renderPurchaseManifest();
             } catch(e) {}
@@ -3459,6 +3655,7 @@
                 renderRecordsTable();
                 renderInventoryTable();
                 renderItemsEntryTable();
+                AudioFX.actionConfirm();
                 alert("GRN confirmed, stock updated, and synced to cloud!");
                 purchaseList = [];
                 renderPurchaseManifest();
@@ -3467,6 +3664,7 @@
 
         function setRecordTab(tab) {
             try {
+                AudioFX.navSwitch();
                 currentRecordTab = tab;
                 const btnP = document.getElementById('rec-tab-purchase');
                 const btnS = document.getElementById('rec-tab-sales');
@@ -3497,6 +3695,7 @@
 
         function setQuickFilterDate(type) {
             try {
+                AudioFX.navSwitch();
                 const now = new Date();
                 let selectedDate = '';
                 if (type === 'today') selectedDate = now.toISOString().split('T')[0];
@@ -3511,6 +3710,7 @@
 
         function clearDateFilter() {
             try {
+                AudioFX.navSwitch();
                 if (recordFilterPicker) recordFilterPicker.clear();
                 renderRecordsTable();
             } catch(e) {}
@@ -3646,6 +3846,7 @@
                     renderRecordsTable();
                     renderDashboardBalances();
                     renderInventoryTable();
+                    AudioFX.actionConfirm();
                 }
             } catch(e) {}
         }
