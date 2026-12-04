@@ -307,7 +307,7 @@
                     <span id="modeText">Website Mode</span>
                 </button>
 
-                <!-- Ambient Space & Air Soundscape Bar -->
+                <!-- Ambient Space Soundscape Bar -->
                 <div id="ambientSoundBar" class="no-print hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-black/50 border border-cyan-500/25 backdrop-blur-md">
                     <button
                         type="button"
@@ -319,18 +319,6 @@
                         <i data-lucide="orbit" class="w-3.5 h-3.5 text-cyan-400"></i>
                         <span>Space</span>
                         <span id="spaceLed" class="w-1.5 h-1.5 rounded-full bg-slate-500 transition"></span>
-                    </button>
-
-                    <button
-                        type="button"
-                        id="airSoundBtn"
-                        onclick="toggleAmbientLayer('air')"
-                        title="Toggle Continuous Soft Air / Breeze Soundscape"
-                        aria-pressed="false"
-                        class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold flex items-center space-x-1.5 transition cursor-pointer bg-slate-800/80 text-slate-300 border border-slate-700/70 hover:border-emerald-400/50">
-                        <i data-lucide="wind" class="w-3.5 h-3.5 text-emerald-400"></i>
-                        <span>Air</span>
-                        <span id="airLed" class="w-1.5 h-1.5 rounded-full bg-slate-500 transition"></span>
                     </button>
 
                     <div class="flex items-center space-x-1.5 pl-1 border-l border-white/10" title="Master Volume">
@@ -478,7 +466,7 @@
                                         <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-cyan-300">Ambient Soundscape</span>
                                         <span id="ambientStatusBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-400 border border-slate-700">STANDBY</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-400">Continuous local Web Audio space drone &amp; soft breeze layers.</p>
+                                    <p class="text-[11px] text-slate-400">Continuous local Web Audio deep space drone.</p>
                                 </div>
                             </div>
 
@@ -492,17 +480,6 @@
                                     <i data-lucide="orbit" class="w-3.5 h-3.5 text-cyan-400"></i>
                                     <span>Space Sound</span>
                                     <span id="dashSpaceLed" class="w-1.5 h-1.5 rounded-full bg-slate-500 transition"></span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    id="dashAirSoundBtn"
-                                    onclick="toggleAmbientLayer('air')"
-                                    aria-pressed="false"
-                                    class="px-3 py-1.5 rounded-xl text-xs font-mono font-semibold flex items-center space-x-1.5 transition cursor-pointer bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-emerald-400/50">
-                                    <i data-lucide="wind" class="w-3.5 h-3.5 text-emerald-400"></i>
-                                    <span>Air Sound</span>
-                                    <span id="dashAirLed" class="w-1.5 h-1.5 rounded-full bg-slate-500 transition"></span>
                                 </button>
 
                                 <div class="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-700/80">
@@ -1505,12 +1482,11 @@
                 } catch (e) {}
             }
 
-            // Continuous ambient soundscape controller (deep space drone + soft air/breeze)
+            // Continuous ambient soundscape controller (deep space drone)
             const AmbientSoundEngine = (() => {
                 const STORAGE_KEY = 'chowdhury_ambient_prefs_v2';
                 const prefs = {
                     spaceEnabled: true,
-                    airEnabled: true,
                     ambientVolume: 0.7
                 };
 
@@ -1519,7 +1495,6 @@
                     if (raw) {
                         const parsed = JSON.parse(raw);
                         if (typeof parsed.spaceEnabled === 'boolean') prefs.spaceEnabled = parsed.spaceEnabled;
-                        if (typeof parsed.airEnabled === 'boolean') prefs.airEnabled = parsed.airEnabled;
                         if (typeof parsed.ambientVolume === 'number' && !Number.isNaN(parsed.ambientVolume)) {
                             prefs.ambientVolume = Math.min(1, Math.max(0, parsed.ambientVolume));
                         }
@@ -1529,7 +1504,6 @@
 
                 let masterGain = null;
                 let spaceGraph = null;
-                let airGraph = null;
                 let autoResumeAttached = false;
 
                 function savePrefs() {
@@ -1629,67 +1603,6 @@
                     };
                 }
 
-                function createAirGraph(audioCtx, dest) {
-                    const bufferSize = audioCtx.sampleRate * 4;
-                    const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-                    const output = noiseBuffer.getChannelData(0);
-
-                    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-                    for (let i = 0; i < bufferSize; i++) {
-                        const white = Math.random() * 2 - 1;
-                        b0 = 0.99886 * b0 + white * 0.0555179;
-                        b1 = 0.99332 * b1 + white * 0.0750759;
-                        b2 = 0.96900 * b2 + white * 0.1538520;
-                        b3 = 0.86650 * b3 + white * 0.3104856;
-                        b4 = 0.55000 * b4 + white * 0.5329522;
-                        b5 = -0.7616 * b5 - white * 0.0168980;
-                        output[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.035;
-                        b6 = white * 0.115926;
-                    }
-
-                    const noiseSource = audioCtx.createBufferSource();
-                    noiseSource.buffer = noiseBuffer;
-                    noiseSource.loop = true;
-
-                    const softLowpass = audioCtx.createBiquadFilter();
-                    softLowpass.type = 'lowpass';
-                    softLowpass.frequency.setValueAtTime(1600, audioCtx.currentTime);
-                    softLowpass.Q.setValueAtTime(0.7, audioCtx.currentTime);
-
-                    const breezeBand = audioCtx.createBiquadFilter();
-                    breezeBand.type = 'bandpass';
-                    breezeBand.frequency.setValueAtTime(600, audioCtx.currentTime);
-                    breezeBand.Q.setValueAtTime(0.65, audioCtx.currentTime);
-
-                    const breezeLfo = audioCtx.createOscillator();
-                    breezeLfo.type = 'sine';
-                    breezeLfo.frequency.setValueAtTime(0.11, audioCtx.currentTime);
-                    const breezeDepth = audioCtx.createGain();
-                    breezeDepth.gain.setValueAtTime(280, audioCtx.currentTime);
-                    breezeLfo.connect(breezeDepth);
-                    breezeDepth.connect(breezeBand.frequency);
-
-                    const busGain = audioCtx.createGain();
-                    busGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-
-                    noiseSource.connect(softLowpass);
-                    softLowpass.connect(breezeBand);
-                    breezeBand.connect(busGain);
-                    busGain.connect(dest);
-
-                    noiseSource.start();
-                    breezeLfo.start();
-
-                    return {
-                        busGain,
-                        stopNodes: () => {
-                            try { noiseSource.stop(); noiseSource.disconnect(); } catch (e) {}
-                            try { breezeLfo.stop(); breezeLfo.disconnect(); } catch (e) {}
-                            try { busGain.disconnect(); } catch (e) {}
-                        }
-                    };
-                }
-
                 function fadeGain(gainParam, targetValue, fadeSec = 0.8) {
                     const audioCtx = ensureContext();
                     if (!audioCtx || !gainParam) return;
@@ -1715,23 +1628,13 @@
                             fadeGain(ref.busGain.gain, 0.0001, 0.75);
                             setTimeout(() => ref.stopNodes(), 820);
                         }
-
-                        if (prefs.airEnabled) {
-                            if (!airGraph) airGraph = createAirGraph(audioCtx, dest);
-                            fadeGain(airGraph.busGain.gain, 1.5, 1.0);
-                        } else if (airGraph) {
-                            const ref = airGraph;
-                            airGraph = null;
-                            fadeGain(ref.busGain.gain, 0.0001, 0.75);
-                            setTimeout(() => ref.stopNodes(), 820);
-                        }
                     } catch (e) {}
                 }
 
                 function unlockAndSyncOnGesture() {
-                    if (!prefs.spaceEnabled && !prefs.airEnabled) return;
+                    if (!prefs.spaceEnabled) return;
                     const audioCtx = ensureContext();
-                    if (audioCtx && ((prefs.spaceEnabled && !spaceGraph) || (prefs.airEnabled && !airGraph))) {
+                    if (audioCtx && prefs.spaceEnabled && !spaceGraph) {
                         syncLayers();
                     }
                 }
@@ -1748,8 +1651,6 @@
                     attachAutoResumeListeners();
                     if (layer === 'space') {
                         prefs.spaceEnabled = !prefs.spaceEnabled;
-                    } else if (layer === 'air') {
-                        prefs.airEnabled = !prefs.airEnabled;
                     }
                     savePrefs();
                     syncLayers();
@@ -1767,7 +1668,7 @@
                 function restoreSavedAmbient() {
                     attachAutoResumeListeners();
                     syncControlsUI();
-                    if (prefs.spaceEnabled || prefs.airEnabled) {
+                    if (prefs.spaceEnabled) {
                         syncLayers();
                     }
                 }
@@ -1806,8 +1707,15 @@
                 playTone({ freq: 520, endFreq: 740, duration: 0.09, type: 'sine', gain: 0.035, delay: 0, filterFreq: 2500 });
             }
 
+            // Smooth, soft hover "glass" tone: gentle fade-in/out, tiny random pitch variation
+            let lastHoverSound = 0;
             function cardHover() {
-                playTone({ freq: 880, endFreq: 990, duration: 0.045, type: 'sine', gain: 0.014, delay: 0, filterFreq: 2600 });
+                const t = performance.now();
+                if (t - lastHoverSound < 70) return;
+                lastHoverSound = t;
+                const f = 660 * (1 + (Math.random() - 0.5) * 0.12);
+                playTone({ freq: f, endFreq: f * 1.04, duration: 0.2, type: 'sine', gain: 0.02, delay: 0, filterFreq: 1800 });
+                playTone({ freq: f * 1.5, duration: 0.24, type: 'sine', gain: 0.008, delay: 0.01, filterFreq: 1800 });
             }
 
             function actionConfirm() {
@@ -1920,9 +1828,7 @@
                 };
 
                 applyButtonState('spaceSoundBtn', 'spaceLed', st.spaceEnabled, 'space');
-                applyButtonState('airSoundBtn', 'airLed', st.airEnabled, 'air');
                 applyButtonState('dashSpaceSoundBtn', 'dashSpaceLed', st.spaceEnabled, 'space');
-                applyButtonState('dashAirSoundBtn', 'dashAirLed', st.airEnabled, 'air');
 
                 const sliderTop = document.getElementById('ambientVolumeSlider');
                 const sliderDash = document.getElementById('dashAmbientVolumeSlider');
@@ -1936,15 +1842,9 @@
 
                 const badge = document.getElementById('ambientStatusBadge');
                 if (badge) {
-                    if (st.spaceEnabled && st.airEnabled) {
-                        badge.innerText = 'SPACE + AIR ACTIVE';
+                    if (st.spaceEnabled) {
+                        badge.innerText = 'SPACE SOUND ACTIVE';
                         badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
-                    } else if (st.spaceEnabled) {
-                        badge.innerText = 'SPACE PAD ACTIVE';
-                        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
-                    } else if (st.airEnabled) {
-                        badge.innerText = 'SOFT AIR ACTIVE';
-                        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
                     } else {
                         badge.innerText = 'STANDBY';
                         badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-400 border border-slate-700';
@@ -2011,6 +1911,26 @@
                 if (e.key === 'Enter' && !e.repeat && e.target.tagName === 'INPUT' && isTextField(e.target)) {
                     AudioFX.keyClick('enter');
                 }
+            }, true);
+        })();
+
+        // Smooth hover sound for everything interactive / card-like
+        (() => {
+            const HOVER_SEL = 'button, a, input, select, textarea, label, summary, [onclick], [role="button"], .bento-card, .glass-card, .tilt-card, tbody tr, li, th';
+            let lastEl = null;
+            if (!window.matchMedia('(hover: hover)').matches) return; // skip touch devices
+            document.addEventListener('pointerover', (e) => {
+                if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+                const el = e.target && e.target.closest ? e.target.closest(HOVER_SEL) : null;
+                if (!el || el === lastEl) return;
+                if (el.disabled) return;
+                // ignore moves between children of the same element
+                if (lastEl && lastEl.contains(el) === false && el.contains(lastEl) && e.relatedTarget && el.contains(e.relatedTarget)) { lastEl = el; return; }
+                lastEl = el;
+                AudioFX.cardHover();
+            }, true);
+            document.addEventListener('pointerout', (e) => {
+                if (!e.relatedTarget) lastEl = null;
             }, true);
         })();
     </script>
@@ -2150,7 +2070,6 @@
                 if (hoveredTiltCard && hoveredTiltCard !== lastSoundCard && now - lastHoverTime > 120) {
                     lastSoundCard = hoveredTiltCard;
                     lastHoverTime = now;
-                    AudioFX.cardHover();
                 } else if (!hoveredTiltCard) {
                     lastSoundCard = null;
                 }
