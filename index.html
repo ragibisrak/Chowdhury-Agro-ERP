@@ -1,367 +1,46 @@
-<!DOCTYPE html>
-<html lang="en" class="dark" id="htmlRoot">
+<!doctype html>
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chowdhury Agro - Autonomous ERP Core v4.35</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'system-ui', 'sans-serif'],
-                        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- Flatpickr CSS & Dark Theme -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css" id="flatpickrTheme">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-
-    <!-- Strict Startup Auth Check -->
-    <script>
-        try {
-            document.documentElement.classList.remove('user-authenticated');
-            sessionStorage.removeItem('chowdhury_logged_in');
-            sessionStorage.removeItem('chowdhury_role');
-        } catch (e) {}
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
-
-        :root {
-            --accent-cyan: #00f0ff;
-            --accent-crimson: #ff1e42;
-            --accent-emerald: #10b981;
-            --accent-amber: #f59e0b;
-            --accent-violet: #a855f7;
-        }
-
-        body {
-            font-family: 'Inter', sans-serif;
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-            text-rendering: optimizeLegibility;
-            transition: background-color 0.4s ease, color 0.4s ease;
-            -webkit-tap-highlight-color: transparent;
-            overflow-x: hidden;
-        }
-
-        h1, h2, h3, .font-display {
-            font-family: 'Space Grotesk', sans-serif;
-            letter-spacing: -0.02em;
-        }
-
-        /* Technical Cyber Grid Overlay */
-        .bg-grid {
-            position: fixed;
-            inset: 0;
-            z-index: -1;
-            pointer-events: none;
-            background-image:
-                linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
-            background-size: 44px 44px;
-        }
-
-        html:not(.dark) .bg-grid {
-            background-image:
-                linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-                linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
-        }
-
-        /* Dark Mode Obsidian Core */
-        .dark body { background-color: #050507; color: #f3f4f6; }
-        .dark .glass-card,
-        .dark .bento-card {
-            position: relative;
-            background: rgba(12, 12, 16, 0.82);
-            backdrop-filter: blur(22px);
-            -webkit-backdrop-filter: blur(22px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            box-shadow: 0 12px 40px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
-        }
-
-        /* Cursor-Tracked Shader Border & Spotlight Glow */
-        .dark .glass-card::before,
-        .dark .bento-card::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            border-radius: inherit;
-            padding: 1px;
-            background: radial-gradient(
-                380px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-                rgba(0, 240, 255, 0.55),
-                rgba(255, 30, 66, 0.35) 45%,
-                transparent 75%
-            );
-            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-            -webkit-mask-composite: xor;
-            mask-composite: exclude;
-            opacity: 0;
-            transition: opacity 0.3s ease;
-            pointer-events: none;
-        }
-
-        .dark .glass-card:hover::before,
-        .dark .bento-card:hover::before {
-            opacity: 1;
-        }
-
-        .dark .custom-input {
-            background-color: rgba(7, 8, 12, 0.9);
-            border-color: rgba(255, 255, 255, 0.11);
-            color: #ffffff;
-            transition: all 0.2s ease;
-        }
-        .dark .custom-input:focus {
-            outline: none;
-            border-color: #00f0ff;
-            box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.18);
-        }
-
-        /* Light Mode Alabaster Core */
-        html:not(.dark) body { background-color: #f8fafc; color: #0f172a; }
-        html:not(.dark) .glass-card,
-        html:not(.dark) .bento-card {
-            position: relative;
-            background: rgba(255, 255, 255, 0.82);
-            backdrop-filter: blur(22px);
-            -webkit-backdrop-filter: blur(22px);
-            border: 1px solid rgba(15, 23, 42, 0.08) !important;
-            box-shadow: 0 12px 35px -8px rgba(15, 23, 42, 0.08), inset 0 1px 1px 0 rgba(255, 255, 255, 0.95);
-            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease;
-        }
-        html:not(.dark) .custom-input { background-color: rgba(248, 250, 252, 0.92); border-color: #cbd5e1; color: #0f172a; transition: all 0.2s ease; }
-        html:not(.dark) .custom-input:focus { background-color: #ffffff; border-color: #0284c7; outline: none; box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16); }
-        html:not(.dark) .text-slate-400 { color: #64748b !important; }
-        html:not(.dark) .text-slate-300 { color: #334155 !important; }
-        html:not(.dark) .border-slate-800 { border-color: #e2e8f0 !important; }
-        html:not(.dark) .border-slate-700 { border-color: #cbd5e1 !important; }
-        html:not(.dark) .bg-slate-900 { background-color: #f1f5f9 !important; border: 1px solid #cbd5e1 !important; }
-        html:not(.dark) .bg-slate-800 { background-color: #e2e8f0 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; }
-
-        /* Hover Glows */
-        .dark .hover-amber:hover { border-color: rgba(245, 158, 11, 0.45) !important; box-shadow: 0 14px 40px -10px rgba(245, 158, 11, 0.22); }
-        .dark .hover-cyan:hover { border-color: rgba(0, 240, 255, 0.45) !important; box-shadow: 0 14px 40px -10px rgba(0, 240, 255, 0.22); }
-        .dark .hover-emerald:hover { border-color: rgba(16, 185, 129, 0.45) !important; box-shadow: 0 14px 40px -10px rgba(16, 185, 129, 0.22); }
-        .dark .hover-purple:hover { border-color: rgba(168, 85, 247, 0.45) !important; box-shadow: 0 14px 40px -10px rgba(168, 85, 247, 0.22); }
-        .dark .hover-rose:hover { border-color: rgba(255, 30, 66, 0.45) !important; box-shadow: 0 14px 40px -10px rgba(255, 30, 66, 0.22); }
-
-        /* Tactile Cyber Glow Buttons */
-        .cyber-btn-cyan {
-            background: linear-gradient(135deg, #00f0ff 0%, #0284c7 100%);
-            color: #030712;
-            box-shadow: 0 0 22px -4px rgba(0, 240, 255, 0.45);
-            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
-        }
-        .cyber-btn-cyan:hover {
-            filter: brightness(1.08);
-            box-shadow: 0 0 30px -2px rgba(0, 240, 255, 0.65);
-        }
-
-        .font-mono { font-family: 'JetBrains Mono', monospace; letter-spacing: -0.025em; }
-        .flatpickr-calendar { box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.65); border-radius: 1.25rem; border: 1px solid rgba(255,255,255,0.1); }
-
-        #appContainer { display: none !important; }
-        #view-login { display: flex !important; }
-
-        html.user-authenticated #view-login { display: none !important; }
-        html.user-authenticated #appContainer { display: flex !important; }
-
-        .sidebar-website {
-            width: 268px;
-            flex-shrink: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 0.75rem;
-            transition: all 0.3s ease;
-        }
-        @media (max-width: 1023px) {
-            .sidebar-website {
-                position: fixed;
-                top: 0; left: 0; bottom: 0;
-                z-index: 50;
-                width: 280px;
-                transform: translateX(-100%);
-                height: 100%;
-            }
-            .sidebar-website.open {
-                transform: translateX(0);
-            }
-        }
-
-        .sidebar-apk {
-            position: fixed;
-            top: 0; left: 0; bottom: 0;
-            z-index: 50;
-            width: 280px;
-            transform: translateX(-100%);
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-            height: 100%;
-        }
-        .sidebar-apk.open {
-            transform: translateX(0);
-        }
-
-        @keyframes fadeSlideIn {
-            0% { opacity: 0; transform: translateY(14px) scale(0.985); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .fade-slide-enter {
-            animation: fadeSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        /* Custom Cyber Scrollbar */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
-        ::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
-
-        @media print {
-            body { background: white !important; color: black !important; }
-            #neuralCanvas, .bg-grid, header, button, .no-print, nav, aside { display: none !important; }
-            .print-receipt-only { display: block !important; width: 100%; position: absolute; top: 0; left: 0; background: white; color: black; padding: 10px; font-family: 'JetBrains Mono', monospace; }
-        }
-        .print-receipt-only { display: none; }
-    </style>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>RAGIB LABS - INSANE</title>
+<style>
+*{margin:0;box-sizing:border-box;font-family:system-ui}
+body{background:#0a0a0f;color:#fff;overflow-x:hidden}
+.hero{height:100vh;display:grid;place-items:center;position:relative}
+.blob{position:absolute;width:60vmax;height:60vmax;background:radial-gradient(#7c3aed,#06ffa5);filter:blur(80px);border-radius:50%;animation:move 8s infinite alternate}
+@keyframes move{to{transform:translate(20%,-20%) scale(1.2)}}
+h1{font-size:10vw;z-index:1;mix-blend-mode:difference}
+.card{backdrop-filter:blur(20px);background:#ffffff10;border:1px solid #ffffff20;border-radius:24px;padding:24px;margin:20px;transition:.3s}
+.card:hover{transform:rotateX(5deg) rotateY(-5deg) scale(1.02)}
+#canvas{position:fixed;inset:0;pointer-events:none}
+</style>
 </head>
-<body class="min-h-screen flex flex-col justify-between p-3 sm:p-6 relative">
-
-    <!-- Interactive Cyber-Tech Neural Canvas & Technical Grid -->
-    <canvas id="neuralCanvas" class="fixed inset-0 w-full h-full pointer-events-none" style="z-index: -2;"></canvas>
-    <div class="bg-grid"></div>
-
-    <!-- LOGIN SCREEN (SECURED CYBER GATEWAY) -->
-    <div id="view-login" class="flex-grow flex items-center justify-center transition-all duration-300 px-2">
-        <div class="glass-card bento-card p-6 sm:p-8 rounded-3xl w-full max-w-md space-y-6 shadow-2xl hover-cyan fade-slide-enter" id="loginCard">
-            <div class="text-center space-y-3">
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-[10px] font-mono text-cyan-400 tracking-widest uppercase">
-                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
-                    <span>SYSTEM_READY // ENCRYPTED_ERP_GATEWAY</span>
-                </div>
-                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-cyan-500/20 to-rose-500/10 border border-cyan-400/40 flex items-center justify-center text-cyan-400 font-bold text-3xl shadow-[0_0_30px_rgba(0,240,255,0.28)]">Δ</div>
-                <div>
-                    <h1 class="text-2xl sm:text-3xl font-bold tracking-wider text-white dark:text-white text-slate-900">CHOWDHURY AGRO</h1>
-                    <p class="text-[11px] text-slate-400 font-mono tracking-widest uppercase mt-1">Autonomous ERP Core v4.35 // NEXUS NODE</p>
-                </div>
-            </div>
-
-            <form onsubmit="handleLogin(event)" class="space-y-4">
-                <div>
-                    <label class="text-[10px] text-slate-400 block mb-1.5 font-mono uppercase tracking-wider font-semibold">Operator Username ID</label>
-                    <input type="text" id="loginUser" required placeholder="Enter username..." autocomplete="off" class="custom-input w-full border rounded-xl p-3 text-sm font-medium">
-                </div>
-                <div>
-                    <label class="text-[10px] text-slate-400 block mb-1.5 font-mono uppercase tracking-wider font-semibold">Security Access PIN</label>
-                    <input type="password" id="loginPass" required placeholder="Enter PIN..." autocomplete="current-password" class="custom-input w-full border rounded-xl p-3 text-sm font-mono font-medium">
-                </div>
-                <div id="loginError" class="text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl py-2 px-3 text-xs text-center font-mono hidden">ACCESS DENIED // Invalid username or PIN.</div>
-                <button type="submit" class="w-full cyber-btn-cyan font-bold py-3.5 rounded-xl text-xs sm:text-sm font-mono uppercase tracking-wider cursor-pointer transition transform active:scale-95">Authenticate &amp; Unlock ERP -&gt;</button>
-            </form>
-            <div class="pt-2 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                <span>MULTI-ROLE PORTAL</span>
-                <span class="text-cyan-400/80">SHA-256 SYNC</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- MAIN APP CONTAINER -->
-    <div id="appContainer" class="flex-grow flex flex-col gap-4 sm:gap-6 fade-slide-enter max-w-[1640px] w-full mx-auto">
-
-        <header class="glass-card bento-card px-4 py-3 rounded-2xl flex items-center justify-between sticky top-0 z-40">
-            <div class="flex items-center space-x-3">
-                <button onclick="toggleSidebar()" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-cyan-400 cursor-pointer transition flex items-center justify-center">
-                    <i data-lucide="menu" class="w-5 h-5"></i>
-                </button>
-                <div class="flex items-center space-x-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-[0_0_16px_rgba(0,240,255,0.25)]">Δ</div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h1 class="text-xs sm:text-sm font-bold tracking-wider text-cyan-600 dark:text-cyan-400 leading-tight">CHOWDHURY AGRO</h1>
-                            <span class="hidden md:inline-block text-[10px] font-mono text-rose-400 font-bold">//</span>
-                            <span class="hidden md:inline-block text-[10px] font-mono text-slate-400">AUTONOMOUS CORE</span>
-                        </div>
-                        <p class="text-[9px] text-slate-400 font-mono font-medium flex items-center gap-1.5">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span>ERP CORE V4.35 • NODE ONLINE</span>
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="flex items-center space-x-2 sm:space-x-3">
-                <button onclick="toggleAppMode()" id="modeSwitchBtn" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40 text-[11px] font-mono font-bold cursor-pointer transition flex items-center space-x-1.5 shadow-sm">
-                    <i data-lucide="monitor" class="w-3.5 h-3.5" id="modeIcon"></i>
-                    <span id="modeText">Website Mode</span>
-                </button>
-
-                <!-- Ambient Space Soundscape Bar -->
-                <div id="ambientSoundBar" class="no-print hidden md:flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-black/50 border border-cyan-500/25 backdrop-blur-md">
-                    <button
-                        type="button"
-                        id="spaceSoundBtn"
-                        onclick="toggleAmbientLayer('space')"
-                        title="Toggle Continuous Deep Space Soundscape"
-                        aria-pressed="false"
-                        class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold flex items-center space-x-1.5 transition cursor-pointer bg-slate-800/80 text-slate-300 border border-slate-700/70 hover:border-cyan-400/50">
-                        <i data-lucide="orbit" class="w-3.5 h-3.5 text-cyan-400"></i>
-                        <span>Space</span>
-                        <span id="spaceLed" class="w-1.5 h-1.5 rounded-full bg-slate-500 transition"></span>
-                    </button>
-
-                    <div class="flex items-center space-x-1.5 pl-1 border-l border-white/10" title="Master Volume">
-                        <i data-lucide="sparkles" class="w-3 h-3 text-cyan-300/80"></i>
-                        <input
-                            type="range"
-                            id="ambientVolumeSlider"
-                            min="0"
-                            max="100"
-                            value="70"
-                            oninput="setAmbientMasterVolume(this.value)"
-                            aria-label="Master Volume"
-                            class="w-16 sm:w-20 accent-cyan-400 cursor-pointer h-2 bg-slate-700 rounded-lg">
-                        <span id="ambientVolumeLabel" class="text-[10px] font-mono text-cyan-300 w-7 text-right">70%</span>
-                    </div>
-                </div>
-
-                <div class="hidden sm:flex items-center space-x-2 font-mono text-xs">
-                    <span id="roleBadge" class="px-2.5 py-1 rounded-full font-mono font-bold uppercase border"></span>
-                    <div id="liveClock" class="text-cyan-600 dark:text-cyan-300 font-semibold px-2.5 py-1 bg-black/50 rounded-lg border border-white/10">00:00:00</div>
-                </div>
-                <button onclick="toggleSoundFX()" id="soundToggleBtn" title="Toggle UI Sound Effects" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-cyan-400 cursor-pointer transition flex items-center justify-center">
-                    <i data-lucide="volume-2" class="w-4 h-4" id="soundIcon"></i>
-                </button>
-                <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-slate-700 dark:text-slate-300 cursor-pointer transition flex items-center justify-center">
-                    <i data-lucide="moon" class="w-4 h-4" id="themeIcon"></i>
-                </button>
-            </div>
-        </header>
-
-        <div class="flex flex-row gap-4 sm:gap-6 relative">
-
-            <div id="sidebarBackdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-40 hidden transition-opacity"></div>
-
-            <aside id="appSidebar" class="sidebar-website glass-card bento-card p-4 overflow-y-auto rounded-2xl">
-                <div class="flex items-center justify-between pb-3 border-b border-white/10">
-                    <div class="flex items-center space-x-2">
-                        <div class="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-400 font-bold shadow-[0_0_12px_rgba(0,240,255,0.2)]">Δ</div>
-                        <div>
-                            <span class="text-xs font-bold text-cyan-400 tracking-wider block">CHOWDHURY AGRO</span>
-                            <span class="text-[9px] font-mono text-slate-500">COMMAND MATRIX</span>
-                        </div>
-                    </div>
-                </div>
-
-                <nav class="flex flex-col space-y-1.5 pt-1">
+<body>
+<canvas id="canvas"></canvas>
+<div class="hero"><div class="blob"></div><h1 id="glitch">RAGIB LABS</h1></div>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;max-width:1000px;margin:auto">
+<div class="card"><h2>AI Shawarma™</h2><p>We use JS to grill chicken.</p><button onclick="alert('order placed bbg')">Order</button></div>
+<div class="card"><h2>0 -> RICH</h2><p>CSS makes it look expensive.</p></div>
+<div class="card"><h2>Move mouse</h2><p>Watch the black hole.</p></div>
+</div>
+<script>
+const c=document.getElementById('canvas'),x=c.getContext('2d');let w,h,m={x:-999,y:-999};
+function rs(){w=c.width=innerWidth;h=c.height=innerHeight}rs();onresize=rs;
+onmousemove=e=>m=e;
+let p=[...Array(120)].map(()=>({x:Math.random()*w,y:Math.random()*h,vx:(Math.random()-.5),vy:(Math.random()-.5)}));
+(function anim(){
+x.clearRect(0,0,w,h);
+p.forEach(o=>{
+let dx=m.x-o.x,dy=m.y-o.y,d=Math.hypot(dx,dy);
+if(d<200){o.vx+=dx/d*0.05;o.vy+=dy/d*0.05}
+o.x+=o.vx;o.y+=o.vy;o.vx*=0.99;o.vy*=0.99;
+x.fillStyle='#fff';x.beginPath();x.arc(o.x,o.y,1.5,0,7);x.fill();
+});
+requestAnimationFrame(anim);
+})();
+const g=document.getElementById('glitch');
+setInterval(()=>{g.style.letterSpacing=Math.random()>.5?'0.2em':'0';},100);
+</script>
+</body>
+</html>
